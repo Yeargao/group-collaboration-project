@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMD layout editor</title><link rel="stylesheet" href="./style.css"></head>
+<body><header><h1>State machine layout</h1><p>Smart placement · editable graph · saved geometry</p></header>
+<main><section class="toolbar" aria-label="Diagram actions">
+<button id="example">Load example</button><button id="auto">Auto-layout</button><button id="save">Save locally</button><button id="export">Export JSON</button><label class="file">Import JSON<input id="import" type="file" accept=".json,application/json"></label>
+<button id="fit">Fit diagram</button></section>
+<section class="toolbar" aria-label="Graph editing"><label>Node ID <input id="nodeId" maxlength="80"></label><label>Parent region <select id="parent"></select></label><button id="addNode">Add node</button><label>Source <select id="source"></select></label><label>Target <select id="target"></select></label><button id="addEdge">Add transition</button></section>
+<section class="toolbar" aria-label="Selection controls"><label>Selection <select id="selected"></select></label><button id="left" aria-label="Move left">←</button><button id="right" aria-label="Move right">→</button><button id="up" aria-label="Move up">↑</button><button id="down" aria-label="Move down">↓</button><button id="toggle">Collapse / expand</button><label>Edge <select id="edge"></select></label><button id="bend">Add bend</button><button id="bendUp">Bend up</button><button id="bendDown">Bend down</button><button id="resetRoute">Reset route</button></section>
+<p id="status" role="status" aria-live="polite"></p><p id="metrics"></p>
+<div id="viewport" tabindex="0" aria-label="State machine diagram; use selection controls for keyboard editing"><svg id="canvas" role="img" aria-label="State machine diagram" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="menu" hidden><button id="menuToggle">Collapse</button></div>
+<p class="hint">Drag a circle to move it; drag an arrow or its bend points to adjust its route. Right-click a dotted region or collapsed circle to toggle it. Save locally or export JSON to preserve the exact geometry.</p>
+</main><script type="module" src="./editor.mjs"></script></body></html>

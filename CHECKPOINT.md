@@ -1,0 +1,5 @@
+# Integration checkpoint
+Development branch feature/smd-layout, draft PR #2. Do not submit before group review. Prior commit 40987730282f0fcbb29c6674b8b4b6395797fa78 passed four Python and seven Node tests plus five benchmark cases in Actions run 47290981082. Later changes require fresh CI. Proposed responsibilities in assignment.md need confirmation by real members. Use SYNC/PUB/REV/INT/TEST with local agent and actual member identity; no fabricated group events.
+
+## Repository consolidation
+User explicitly requested that the original teacher-facing repository contain the features in smd-layout-team. Imported the source integration proposal at 1bc44df6d758e1443a546c3d6e21188983667c7d into the existing development branch, preserving both implementations and original destination collaboration identities. Source files and tests reproduced in CI before canonical merge. No real team acceptance or FINAL event implied.
