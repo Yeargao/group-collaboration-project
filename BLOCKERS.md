@@ -14,3 +14,5 @@ The sparse large-case benchmark now exercises routing as well as placement; it d
 The dense 40/369 proxy case remains difficult despite extra candidates. New full-route refinement and stronger bend-crossing classification require fresh benchmark evidence. Do not claim that every dense graph improves or that the two editors are fully interchangeable.
 
 Snapshot ac1459c4 full CI passed; actual dense 12/18 crossings improved 18 -> 15 with zero shared length, but this is not a guarantee for dense 40/369 or 500-node graphs. Renderer adapter and proposed contract are ready for external review; actual external model/shape-size agreement, human visual/WCAG judgment, actual group protocol events and FINAL are pending. See docs/review-handoff.md.
+
+Dense-search follow-up is a development proposal. The new benchmark separates dense placement proxies from medium actual-route results; dense 500-node routing latency, global optimality and actual human visual/group acceptance remain unverified. See exact-commit CI before claiming improvement.

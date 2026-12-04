@@ -1,5 +1,5 @@
 import {initialLayout,visibleGraph} from './hierarchy.js';
-import {compareLayouts,baselineLayout} from './layout.js';
+import {compareLayouts,scalableLayout} from './layout.js';
 import {routeVisibleEdges,rerouteEdge} from './routing.js';
 import {evaluateGeometry,compareQuality} from './quality.js';
 import {arrange,routes as alternativeRoutes} from '../smd/layout.mjs';
@@ -14,7 +14,8 @@ export function alternativePlacement(graph,method,direction){
 // region/waypoint semantics match the primary editor. Trim to primary radius.
 function alternateSeed(doc,v){const {graph,layout}=doc;if(graph.regions.length||Object.values(layout.routes).some(r=>r.manual))return routeVisibleEdges(v,layout);const g={version:1,nodes:graph.nodes.map(n=>({id:n.id})),regions:[],edges:graph.edges,layout:{positions:layout.positions,regions:{},routes:{}}};const nodes=new Map(v.nodes.map(n=>[n.id,n]));const trim=(a,b)=>{const d=Math.hypot(b.x-a.x,b.y-a.y)||1;return {x:a.x+19*(b.x-a.x)/d,y:a.y+19*(b.y-a.y)/d};};return new Map(alternativeRoutes(g).map(e=>{const p=e.points.map(q=>({...q}));p[0]=trim(nodes.get(e.source),p[0]);p[p.length-1]=trim(nodes.get(e.target),p.at(-1));return [e.id,p];}));}
 export function routeStrategy(doc,order=doc.layout.routingOrder??'id'){
- const v=geometryView(doc),refine=order.startsWith('refine-'),seed=refine?order.slice(7):order;const paths=seed==='alt'?alternateSeed(doc,v):routeVisibleEdges(v,doc.layout,seed);
+ const v=geometryView(doc);if(order==='dense-spatial'||order==='dense-long')return routeVisibleEdges(v,doc.layout,order==='dense-long'?'long':'id','spatial');
+ const refine=order.startsWith('refine-'),seed=refine?order.slice(7):order;const paths=seed==='alt'?alternateSeed(doc,v):routeVisibleEdges(v,doc.layout,seed);
  if(!refine||v.edges.length>30)return paths;
  let metrics=evaluateGeometry(v,paths,doc.graph);
  // Rip up each automatic route and reroute against ALL other paths. Accept
@@ -27,8 +28,20 @@ export function routeStrategy(doc,order=doc.layout.routingOrder??'id'){
 // is deliberately bounded; large graphs retain the existing scalable placement.
 export function optimizeLayout(graph){
  const n=graph.nodes.length+graph.regions.length,m=graph.edges.length;
- const baseline=initialLayout(graph,n>150||m>500?baselineLayout:undefined);
- if(n>60||m>100)return {layout:baseline,selected:'bounded-primary',candidates:[],bounded:true};
+ const baseline=initialLayout(graph,n>150||m>500?scalableLayout:undefined);
+ if(n>60||m>100){
+  // Medium dense graphs retain old placement/routing as a control, scored
+  // with the same displayed-polyline metric. Larger graphs bound work.
+  if(m>100&&n<=150&&m<=400){
+   const legacy=initialLayout(graph,(ids,edges,sizes)=>compareLayouts(ids,edges,sizes,{denseSearch:false}).best.layout);
+   const candidates=[];let best;
+   for(const [name,layout,order] of [['legacy',legacy,'id'],['dense-spatial',baseline,'dense-spatial'],['dense-long',baseline,'dense-long']]){
+    const doc={graph,layout},v=geometryView(doc),routes=routeStrategy(doc,order),metrics=evaluateGeometry(v,routes,graph);const item={name,order,metrics};candidates.push(item);if(!best||compareQuality(metrics,best.metrics)<0)best={...item,layout};
+   }
+   best.layout.routingOrder=best.order;return {layout:best.layout,selected:best.name,candidates,bounded:true};
+  }
+  if(m>100)baseline.routingOrder='dense-spatial';return {layout:baseline,selected:'bounded-primary',candidates:[],bounded:true};
+ }
  const candidates=[],finalists=[],seen=new Set();let best;
  function offer(name,layout){
   const key=JSON.stringify([layout.positions,layout.regions]);if(seen.has(key))return;seen.add(key);

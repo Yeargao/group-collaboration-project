@@ -141,7 +141,7 @@ function transpose(layers,prev,next){
     }
   }
 }
-export function compareLayouts(ids,edges,sizes){
+export function compareLayouts(ids,edges,sizes,{denseSearch=true}={}){
   edges=input(ids,edges,sizes);const candidates=[],cache=new Map();let best;
   function offer(strategy,layout){const key=JSON.stringify(ids.map(id=>layout.positions[id]));let metrics=cache.get(key);if(!metrics){metrics=layoutMetrics(ids,edges,sizes,layout);cache.set(key,metrics);}const candidate={strategy,layout,metrics};candidates.push(candidate);// Reject apparent crossing improvements that increase either overlap or node hits.
     const base=candidates[0].metrics;
@@ -167,6 +167,34 @@ export function compareLayouts(ids,edges,sizes){
       const before=best,l=layers[k];[l[i],l[j]]=[l[j],l[i]];offer('sifting/'+k+'/'+i+'/'+j,place(layers,sizes,'center'));budget--;if(best===before)[l[i],l[j]]=[l[j],l[i]];
     }
   }
+  if(denseSearch&&ids.length>=12&&ids.length<=60&&edges.length>=2*ids.length&&edges.length<=500){
+    // Cross-rank swaps, with actual-size repacking and original eligibility.
+    const columns=new Map();for(const id of ids){const x=best.layout.positions[id].x;if(!columns.has(x))columns.set(x,[]);columns.get(x).push(id);}
+    const layers=[...columns.entries()].sort((a,b)=>a[0]-b[0]).map(([,l])=>l.sort((a,b)=>best.layout.positions[a].y-best.layout.positions[b].y));
+    const slots=layers.flatMap((l,k)=>l.map((_,i)=>[k,i]));
+    let seed=0x9e3779b9;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
+    for(let step=0;step<96&&slots.length>1;step++){const [a,i]=slots[random(slots.length)],[b,j]=slots[random(slots.length)];if(a===b&&i===j)continue;const before=best;[layers[a][i],layers[b][j]]=[layers[b][j],layers[a][i]];offer('dense-swap/'+step,place(layers,sizes,'center'));if(best===before)[layers[a][i],layers[b][j]]=[layers[b][j],layers[a][i]];}
+    for(const mode of ['top','stagger'])offer('dense-repack/'+mode,place(layers,sizes,mode));
+  }
   return {best,candidates};
 }
 export function layoutLevel(ids,edges,sizes){return compareLayouts(ids,edges,sizes).best.layout;}
+
+// Bounded large-graph placement, retaining baseline quality constraints.
+export function scalableLayout(ids,edges,sizes){
+  edges=input(ids,edges,sizes);
+  const base=baselineLayout(ids,edges,sizes);
+  if(ids.length<12||edges.length<2*ids.length||ids.length>750||edges.length>2500)return base;
+  let best=base,metrics=layoutMetrics(ids,edges,sizes,base);
+  const limit=metrics,columns=new Map();
+  for(const id of ids){const x=base.positions[id].x;if(!columns.has(x))columns.set(x,[]);columns.get(x).push(id);}
+  const layers=[...columns.entries()].sort((a,b)=>a[0]-b[0]).map(([,l])=>l.sort((a,b)=>base.positions[a].y-base.positions[b].y));
+  for(const factor of new Set([2,4,Math.max(2,Math.ceil(layers.length/Math.sqrt(ids.length)))])){
+    const compressed=[];for(let i=0;i<layers.length;i+=factor)compressed.push(layers.slice(i,i+factor).flat());
+    for(const mode of ['center','stagger']){
+      const candidate=place(compressed,sizes,mode),m=layoutMetrics(ids,edges,sizes,candidate);
+      if(m.nodeHits<=limit.nodeHits&&m.overlapPairs<=limit.overlapPairs&&compare(m,metrics)<0){best=candidate;metrics=m;}
+    }
+  }
+  return best;
+}

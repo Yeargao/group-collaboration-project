@@ -10,3 +10,5 @@ Development branch `feature/smd-layout-quality` adds common routed quality selec
 Quality proposal: full routed scoring, dense candidate search, bounded rip-up/reroute, exact visible route cache, primary editor controls, renderer adapter, common benchmarks, and handoff documentation. The branch is a review candidate; do not merge or FINAL until actual group review. Consult current CI and `TEST_EVIDENCE.md`.
 
 Startup follow-up: user reported a blank primary canvas. Original HTTP CI passed; the screenshot does not establish the protocol or JS console error. Provide a deterministic classic bundle for direct file opening and visible startup diagnostics without deleting saved data. Verify new browser regressions before acceptance.
+
+Dense-search follow-up on the same draft quality branch: bounded cross-rank search, scalable compressed placements, spatial conflict windows, and dense benchmarks. Exact-commit CI and actual group review required before merge. No FINAL or collaboration event claimed.

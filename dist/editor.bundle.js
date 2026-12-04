@@ -152,7 +152,7 @@ function transpose(layers,prev,next){
     }
   }
 }
-function compareLayouts(ids,edges,sizes){
+function compareLayouts(ids,edges,sizes,{denseSearch=true}={}){
   edges=input(ids,edges,sizes);const candidates=[],cache=new Map();let best;
   function offer(strategy,layout){const key=JSON.stringify(ids.map(id=>layout.positions[id]));let metrics=cache.get(key);if(!metrics){metrics=layoutMetrics(ids,edges,sizes,layout);cache.set(key,metrics);}const candidate={strategy,layout,metrics};candidates.push(candidate);// Reject apparent crossing improvements that increase either overlap or node hits.
     const base=candidates[0].metrics;
@@ -178,10 +178,38 @@ function compareLayouts(ids,edges,sizes){
       const before=best,l=layers[k];[l[i],l[j]]=[l[j],l[i]];offer('sifting/'+k+'/'+i+'/'+j,place(layers,sizes,'center'));budget--;if(best===before)[l[i],l[j]]=[l[j],l[i]];
     }
   }
+  if(denseSearch&&ids.length>=12&&ids.length<=60&&edges.length>=2*ids.length&&edges.length<=500){
+    // Cross-rank swaps, with actual-size repacking and original eligibility.
+    const columns=new Map();for(const id of ids){const x=best.layout.positions[id].x;if(!columns.has(x))columns.set(x,[]);columns.get(x).push(id);}
+    const layers=[...columns.entries()].sort((a,b)=>a[0]-b[0]).map(([,l])=>l.sort((a,b)=>best.layout.positions[a].y-best.layout.positions[b].y));
+    const slots=layers.flatMap((l,k)=>l.map((_,i)=>[k,i]));
+    let seed=0x9e3779b9;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
+    for(let step=0;step<96&&slots.length>1;step++){const [a,i]=slots[random(slots.length)],[b,j]=slots[random(slots.length)];if(a===b&&i===j)continue;const before=best;[layers[a][i],layers[b][j]]=[layers[b][j],layers[a][i]];offer('dense-swap/'+step,place(layers,sizes,'center'));if(best===before)[layers[a][i],layers[b][j]]=[layers[b][j],layers[a][i]];}
+    for(const mode of ['top','stagger'])offer('dense-repack/'+mode,place(layers,sizes,mode));
+  }
   return {best,candidates};
 }
 function layoutLevel(ids,edges,sizes){return compareLayouts(ids,edges,sizes).best.layout;}
-return {countCrossings,layoutMetrics,baselineLayout,compareLayouts,layoutLevel};
+
+// Bounded large-graph placement, retaining baseline quality constraints.
+function scalableLayout(ids,edges,sizes){
+  edges=input(ids,edges,sizes);
+  const base=baselineLayout(ids,edges,sizes);
+  if(ids.length<12||edges.length<2*ids.length||ids.length>750||edges.length>2500)return base;
+  let best=base,metrics=layoutMetrics(ids,edges,sizes,base);
+  const limit=metrics,columns=new Map();
+  for(const id of ids){const x=base.positions[id].x;if(!columns.has(x))columns.set(x,[]);columns.get(x).push(id);}
+  const layers=[...columns.entries()].sort((a,b)=>a[0]-b[0]).map(([,l])=>l.sort((a,b)=>base.positions[a].y-base.positions[b].y));
+  for(const factor of new Set([2,4,Math.max(2,Math.ceil(layers.length/Math.sqrt(ids.length)))])){
+    const compressed=[];for(let i=0;i<layers.length;i+=factor)compressed.push(layers.slice(i,i+factor).flat());
+    for(const mode of ['center','stagger']){
+      const candidate=place(compressed,sizes,mode),m=layoutMetrics(ids,edges,sizes,candidate);
+      if(m.nodeHits<=limit.nodeHits&&m.overlapPairs<=limit.overlapPairs&&compare(m,metrics)<0){best=candidate;metrics=m;}
+    }
+  }
+  return best;
+}
+return {countCrossings,layoutMetrics,baselineLayout,compareLayouts,layoutLevel,scalableLayout};
 };
 modules["src/hierarchy.js"] = function(load){
 const {layoutLevel} = load("src/layout.js");
@@ -279,14 +307,22 @@ function automatic(edge,v,prior){const a=v.nodes.find(n=>n.id===edge.visibleSour
  if(siblings.length>1){for(const k of [24,-24,36,-36,42,-42,48,-48,72,-72]){const d=dist(a,b)||1,m=point((a.x+b.x)/2-dy/d*k,(a.y+b.y)/2+dx/d*k);add([a,m,b]);add([a,point(m.x,a.y),point(m.x,b.y),b]);add([a,point(a.x,m.y),point(b.x,m.y),b]);}}
  if(!valid.length||(v.edges.length<=100&&(siblings.length>1||prior.some(p=>p.slice(1).some((q,i)=>proper(a,b,p[i],q))))) ){const p=gridPath(a,b,obs,prior);if(p)add(p);}
  if(!valid.length)return [trim(a,b),trim(b,a)]; // unavoidable/oversized case: visible fallback, no state movement
- valid.sort((p,q)=>score(p,prior)-score(q,prior));return valid[0];
+ // Compute the score of each candidate once, preserving stable tie order.
+ let best=valid[0],cost=score(best,prior);for(let i=1;i<valid.length;i++){const c=score(valid[i],prior);if(c<cost){best=valid[i];cost=c;}}return best;
 }
 function manualPath(e,v,layout){if(e.source!==e.visibleSource||e.target!==e.visibleTarget)return null;const r=layout.routes[e.id];if(!r?.manual||!r.waypoints.length)return null;const a=v.nodes.find(n=>n.id===e.visibleSource),b=v.nodes.find(n=>n.id===e.visibleTarget);if(!a||!b)return [];return [trim(a,r.waypoints[0]),...r.waypoints,trim(b,r.waypoints.at(-1))];}
-function routeVisibleEdges(v,layout,order='id'){const result=new Map(),prior=[];const edges=[...v.edges].sort((a,b)=>a.id.localeCompare(b.id));if(order==='reverse')edges.reverse();if(order==='long'){const m=new Map(v.nodes.map(n=>[n.id,n]));const len=e=>dist(m.get(e.visibleSource),m.get(e.visibleTarget));edges.sort((a,b)=>len(b)-len(a)||a.id.localeCompare(b.id));}for(const e of edges){const p=manualPath(e,v,layout);if(p){result.set(e.id,p);prior.push(p);}}for(const e of edges){if(result.has(e.id))continue;const relevant=v.edges.length>100?prior.slice(-32):prior;const p=automatic(e,v,relevant);result.set(e.id,p);prior.push(p);}return result;}
+// Prefer nearby paths to arbitrary recency, with a deterministic bounded window.
+function relevantPrior(edge,v,prior,limit=32){
+ const a=v.nodes.find(n=>n.id===edge.visibleSource),b=v.nodes.find(n=>n.id===edge.visibleTarget);if(!a||!b)return prior.slice(-limit);
+ const l=Math.min(a.x,b.x)-48,r=Math.max(a.x,b.x)+48,t=Math.min(a.y,b.y)-48,bot=Math.max(a.y,b.y)+48;
+ const distance=p=>{let best=Infinity;for(let i=1;i<p.length;i++){const u=p[i-1],w=p[i];const dx=Math.max(0,l-Math.max(u.x,w.x),Math.min(u.x,w.x)-r),dy=Math.max(0,t-Math.max(u.y,w.y),Math.min(u.y,w.y)-bot);best=Math.min(best,dx*dx+dy*dy);}return best;};
+ return prior.map((p,i)=>({p,i,d:distance(p)})).sort((a,b)=>a.d-b.d||b.i-a.i).slice(0,limit).map(x=>x.p);
+}
+function routeVisibleEdges(v,layout,order='id',conflicts='recent'){const result=new Map(),prior=[];const edges=[...v.edges].sort((a,b)=>a.id.localeCompare(b.id));if(order==='reverse')edges.reverse();if(order==='long'){const m=new Map(v.nodes.map(n=>[n.id,n]));const len=e=>dist(m.get(e.visibleSource),m.get(e.visibleTarget));edges.sort((a,b)=>len(b)-len(a)||a.id.localeCompare(b.id));}for(const e of edges){const p=manualPath(e,v,layout);if(p){result.set(e.id,p);prior.push(p);}}for(const e of edges){if(result.has(e.id))continue;const relevant=v.edges.length>100?(conflicts==='spatial'?relevantPrior(e,v,prior):prior.slice(-32)):prior;const p=automatic(e,v,relevant);result.set(e.id,p);prior.push(p);}return result;}
 function rerouteEdge(edge,v,otherRoutes){return automatic(edge,v,otherRoutes);}
 function edgePoints(edge,visible,layout){return routeVisibleEdges(visible,layout).get(edge.id)||[];}
 function routeMetrics(routes){const paths=[...routes.values()];let crossings=0,overlapPairs=0,crowdedPairs=0,length=0,bends=0;for(let i=0;i<paths.length;i++){const p=paths[i];bends+=Math.max(0,p.length-2);for(let k=1;k<p.length;k++){length+=dist(p[k-1],p[k]);for(let j=0;j<i;j++){const q=paths[j];for(let l=1;l<q.length;l++){if(proper(p[k-1],p[k],q[l-1],q[l]))crossings++;if(overlaps(p[k-1],p[k],q[l-1],q[l]))overlapPairs++;else if(crowded(p[k-1],p[k],q[l-1],q[l]))crowdedPairs++;}}}}return {crossings,overlapPairs,crowdedPairs,length,bends};}
-return {routeVisibleEdges,rerouteEdge,edgePoints,routeMetrics};
+return {relevantPrior,routeVisibleEdges,rerouteEdge,edgePoints,routeMetrics};
 };
 modules["src/quality.js"] = function(load){
 // Unified metrics over actual displayed polylines, including bend contacts.
@@ -541,7 +577,7 @@ return {routes,evaluate,arrange,autoLayout};
 };
 modules["src/optimize.js"] = function(load){
 const {initialLayout,visibleGraph} = load("src/hierarchy.js");
-const {compareLayouts,baselineLayout} = load("src/layout.js");
+const {compareLayouts,scalableLayout} = load("src/layout.js");
 const {routeVisibleEdges,rerouteEdge} = load("src/routing.js");
 const {evaluateGeometry,compareQuality} = load("src/quality.js");
 const {arrange,routes: alternativeRoutes} = load("smd/layout.mjs");
@@ -556,7 +592,8 @@ function alternativePlacement(graph,method,direction){
 // region/waypoint semantics match the primary editor. Trim to primary radius.
 function alternateSeed(doc,v){const {graph,layout}=doc;if(graph.regions.length||Object.values(layout.routes).some(r=>r.manual))return routeVisibleEdges(v,layout);const g={version:1,nodes:graph.nodes.map(n=>({id:n.id})),regions:[],edges:graph.edges,layout:{positions:layout.positions,regions:{},routes:{}}};const nodes=new Map(v.nodes.map(n=>[n.id,n]));const trim=(a,b)=>{const d=Math.hypot(b.x-a.x,b.y-a.y)||1;return {x:a.x+19*(b.x-a.x)/d,y:a.y+19*(b.y-a.y)/d};};return new Map(alternativeRoutes(g).map(e=>{const p=e.points.map(q=>({...q}));p[0]=trim(nodes.get(e.source),p[0]);p[p.length-1]=trim(nodes.get(e.target),p.at(-1));return [e.id,p];}));}
 function routeStrategy(doc,order=doc.layout.routingOrder??'id'){
- const v=geometryView(doc),refine=order.startsWith('refine-'),seed=refine?order.slice(7):order;const paths=seed==='alt'?alternateSeed(doc,v):routeVisibleEdges(v,doc.layout,seed);
+ const v=geometryView(doc);if(order==='dense-spatial'||order==='dense-long')return routeVisibleEdges(v,doc.layout,order==='dense-long'?'long':'id','spatial');
+ const refine=order.startsWith('refine-'),seed=refine?order.slice(7):order;const paths=seed==='alt'?alternateSeed(doc,v):routeVisibleEdges(v,doc.layout,seed);
  if(!refine||v.edges.length>30)return paths;
  let metrics=evaluateGeometry(v,paths,doc.graph);
  // Rip up each automatic route and reroute against ALL other paths. Accept
@@ -569,8 +606,20 @@ function routeStrategy(doc,order=doc.layout.routingOrder??'id'){
 // is deliberately bounded; large graphs retain the existing scalable placement.
 function optimizeLayout(graph){
  const n=graph.nodes.length+graph.regions.length,m=graph.edges.length;
- const baseline=initialLayout(graph,n>150||m>500?baselineLayout:undefined);
- if(n>60||m>100)return {layout:baseline,selected:'bounded-primary',candidates:[],bounded:true};
+ const baseline=initialLayout(graph,n>150||m>500?scalableLayout:undefined);
+ if(n>60||m>100){
+  // Medium dense graphs retain old placement/routing as a control, scored
+  // with the same displayed-polyline metric. Larger graphs bound work.
+  if(m>100&&n<=150&&m<=400){
+   const legacy=initialLayout(graph,(ids,edges,sizes)=>compareLayouts(ids,edges,sizes,{denseSearch:false}).best.layout);
+   const candidates=[];let best;
+   for(const [name,layout,order] of [['legacy',legacy,'id'],['dense-spatial',baseline,'dense-spatial'],['dense-long',baseline,'dense-long']]){
+    const doc={graph,layout},v=geometryView(doc),routes=routeStrategy(doc,order),metrics=evaluateGeometry(v,routes,graph);const item={name,order,metrics};candidates.push(item);if(!best||compareQuality(metrics,best.metrics)<0)best={...item,layout};
+   }
+   best.layout.routingOrder=best.order;return {layout:best.layout,selected:best.name,candidates,bounded:true};
+  }
+  if(m>100)baseline.routingOrder='dense-spatial';return {layout:baseline,selected:'bounded-primary',candidates:[],bounded:true};
+ }
  const candidates=[],finalists=[],seen=new Set();let best;
  function offer(name,layout){
   const key=JSON.stringify([layout.positions,layout.regions]);if(seen.has(key))return;seen.add(key);
@@ -644,7 +693,7 @@ function validateDocument(d){
  for(const p of Object.values(positions))if(!xy(p))fail('node coordinate');
  for(const r of Object.values(bounds))if(!xy(r)||!finite(r.width)||r.width<38||!finite(r.height)||r.height<38||typeof r.collapsed!=='boolean')fail('region geometry');
  for(const r of Object.values(routes))if(!object(r)||typeof r.manual!=='boolean'||!Array.isArray(r.waypoints)||!r.waypoints.every(xy))fail('edge waypoints');
- if(d.layout.routingOrder!==undefined&&!['id','reverse','long','refine-id','refine-reverse','refine-long','refine-alt'].includes(d.layout.routingOrder))fail('routing order');
+ if(d.layout.routingOrder!==undefined&&!['id','reverse','long','refine-id','refine-reverse','refine-long','refine-alt','dense-spatial','dense-long'].includes(d.layout.routingOrder))fail('routing order');
  const cache=d.layout.resolved;if(cache!==undefined&&(!object(cache)||typeof cache.signature!=='string'||!object(cache.paths)||Object.entries(cache.paths).some(([id,p])=>!edgeIds.has(id)||!Array.isArray(p)||!p.every(xy))))fail('resolved routes');
  return d;
 }

@@ -62,10 +62,18 @@ function automatic(edge,v,prior){const a=v.nodes.find(n=>n.id===edge.visibleSour
  if(siblings.length>1){for(const k of [24,-24,36,-36,42,-42,48,-48,72,-72]){const d=dist(a,b)||1,m=point((a.x+b.x)/2-dy/d*k,(a.y+b.y)/2+dx/d*k);add([a,m,b]);add([a,point(m.x,a.y),point(m.x,b.y),b]);add([a,point(a.x,m.y),point(b.x,m.y),b]);}}
  if(!valid.length||(v.edges.length<=100&&(siblings.length>1||prior.some(p=>p.slice(1).some((q,i)=>proper(a,b,p[i],q))))) ){const p=gridPath(a,b,obs,prior);if(p)add(p);}
  if(!valid.length)return [trim(a,b),trim(b,a)]; // unavoidable/oversized case: visible fallback, no state movement
- valid.sort((p,q)=>score(p,prior)-score(q,prior));return valid[0];
+ // Compute the score of each candidate once, preserving stable tie order.
+ let best=valid[0],cost=score(best,prior);for(let i=1;i<valid.length;i++){const c=score(valid[i],prior);if(c<cost){best=valid[i];cost=c;}}return best;
 }
 function manualPath(e,v,layout){if(e.source!==e.visibleSource||e.target!==e.visibleTarget)return null;const r=layout.routes[e.id];if(!r?.manual||!r.waypoints.length)return null;const a=v.nodes.find(n=>n.id===e.visibleSource),b=v.nodes.find(n=>n.id===e.visibleTarget);if(!a||!b)return [];return [trim(a,r.waypoints[0]),...r.waypoints,trim(b,r.waypoints.at(-1))];}
-export function routeVisibleEdges(v,layout,order='id'){const result=new Map(),prior=[];const edges=[...v.edges].sort((a,b)=>a.id.localeCompare(b.id));if(order==='reverse')edges.reverse();if(order==='long'){const m=new Map(v.nodes.map(n=>[n.id,n]));const len=e=>dist(m.get(e.visibleSource),m.get(e.visibleTarget));edges.sort((a,b)=>len(b)-len(a)||a.id.localeCompare(b.id));}for(const e of edges){const p=manualPath(e,v,layout);if(p){result.set(e.id,p);prior.push(p);}}for(const e of edges){if(result.has(e.id))continue;const relevant=v.edges.length>100?prior.slice(-32):prior;const p=automatic(e,v,relevant);result.set(e.id,p);prior.push(p);}return result;}
+// Prefer nearby paths to arbitrary recency, with a deterministic bounded window.
+export function relevantPrior(edge,v,prior,limit=32){
+ const a=v.nodes.find(n=>n.id===edge.visibleSource),b=v.nodes.find(n=>n.id===edge.visibleTarget);if(!a||!b)return prior.slice(-limit);
+ const l=Math.min(a.x,b.x)-48,r=Math.max(a.x,b.x)+48,t=Math.min(a.y,b.y)-48,bot=Math.max(a.y,b.y)+48;
+ const distance=p=>{let best=Infinity;for(let i=1;i<p.length;i++){const u=p[i-1],w=p[i];const dx=Math.max(0,l-Math.max(u.x,w.x),Math.min(u.x,w.x)-r),dy=Math.max(0,t-Math.max(u.y,w.y),Math.min(u.y,w.y)-bot);best=Math.min(best,dx*dx+dy*dy);}return best;};
+ return prior.map((p,i)=>({p,i,d:distance(p)})).sort((a,b)=>a.d-b.d||b.i-a.i).slice(0,limit).map(x=>x.p);
+}
+export function routeVisibleEdges(v,layout,order='id',conflicts='recent'){const result=new Map(),prior=[];const edges=[...v.edges].sort((a,b)=>a.id.localeCompare(b.id));if(order==='reverse')edges.reverse();if(order==='long'){const m=new Map(v.nodes.map(n=>[n.id,n]));const len=e=>dist(m.get(e.visibleSource),m.get(e.visibleTarget));edges.sort((a,b)=>len(b)-len(a)||a.id.localeCompare(b.id));}for(const e of edges){const p=manualPath(e,v,layout);if(p){result.set(e.id,p);prior.push(p);}}for(const e of edges){if(result.has(e.id))continue;const relevant=v.edges.length>100?(conflicts==='spatial'?relevantPrior(e,v,prior):prior.slice(-32)):prior;const p=automatic(e,v,relevant);result.set(e.id,p);prior.push(p);}return result;}
 export function rerouteEdge(edge,v,otherRoutes){return automatic(edge,v,otherRoutes);}
 export function edgePoints(edge,visible,layout){return routeVisibleEdges(visible,layout).get(edge.id)||[];}
 export function routeMetrics(routes){const paths=[...routes.values()];let crossings=0,overlapPairs=0,crowdedPairs=0,length=0,bends=0;for(let i=0;i<paths.length;i++){const p=paths[i];bends+=Math.max(0,p.length-2);for(let k=1;k<p.length;k++){length+=dist(p[k-1],p[k]);for(let j=0;j<i;j++){const q=paths[j];for(let l=1;l<q.length;l++){if(proper(p[k-1],p[k],q[l-1],q[l]))crossings++;if(overlaps(p[k-1],p[k],q[l-1],q[l]))overlapPairs++;else if(crowded(p[k-1],p[k],q[l-1],q[l]))crowdedPairs++;}}}}return {crossings,overlapPairs,crowdedPairs,length,bends};}
