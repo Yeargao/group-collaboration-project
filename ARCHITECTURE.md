@@ -9,3 +9,5 @@ Algorithm: recursively lay out containment groups; project cross-boundary edges 
 
 ## Full-graph selection
 `src/optimize.js` compares bounded candidate placements from both implementations using `src/quality.js` and the primary router. Optional `layout.routingOrder` and signature-keyed `layout.resolved` preserve exact visible polylines on reload. Old v1 documents remain accepted; stale cache is recalculated. See [quality review](docs/quality-review.md).
+
+`src/integration.js` is the plain-JSON boundary for upstream graph producers and renderers. The original graph remains authoritative; projected endpoints are view-only. The two editors remain available for comparison; the root editor is canonical.

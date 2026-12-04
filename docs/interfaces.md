@@ -7,3 +7,5 @@ Optional additive v1 fields: `layout.routingOrder` (`id`, `reverse`, `long`) and
 Graph-only import: `{version:1,graph:{nodes,regions,edges}}` with explicit `parentId` (null for root); topology validated before initial placement. Saved `layout` is authoritative. Renderer integration may call `geometryView(doc)` and `resolvedRoutes(doc)`; the current editor uses fixed circle geometry and external shape-size/port contract still needs agreement.
 
 Routing order additionally supports `refine-id`, `refine-reverse`, `refine-long`, `refine-alt` (bounded full-route refinement). Native alternative seed is only used for flat automatic graphs; hierarchical/manual graphs fall back to the primary seed. Logical endpoints remain unchanged.
+
+For downstream integration, `src/integration.js` exports `createDocument(graph)` and `exportGeometry(doc)` (plain JSON with full logical graph plus visible nodes, regions and polylines). See [renderer handoff](renderer-contract.md) and `fixtures/renderer-input.json`.

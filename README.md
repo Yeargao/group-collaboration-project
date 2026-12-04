@@ -46,3 +46,5 @@ Use personal branches and real participant identities. Do not claim group accept
 The primary editor uses bounded full-graph routed candidate scoring; see [quality review](docs/quality-review.md). Large graph placement uses a bounded fallback; exact visible routes are cached in saved JSON.
 
 Additional primary editor controls: Undo/Redo, selection-based keyboard movement (focus canvas), confirmed state/edge deletion, zoom, pan, and region toggle. Import either a saved v1 document or `{version:1,graph:{nodes,regions,edges}}` (initial layout only for graph-only input). Run `node benchmarks/quality.mjs` for common actual-route comparisons and sparse 100/200/500-node placement. Scenario fixtures are authored representative state machines, not externally validated UML exports.
+
+Renderer handoff: [proposed contract](docs/renderer-contract.md), [graph-only sample](fixtures/renderer-input.json), `src/integration.js` (createDocument/exportGeometry). Human review and collaboration steps: [review handoff](docs/review-handoff.md).

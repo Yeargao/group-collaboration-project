@@ -6,3 +6,5 @@ User explicitly requested that the original teacher-facing repository contain th
 
 ## Quality follow-up
 Development branch `feature/smd-layout-quality` adds common routed quality selection and regression tests. Group review and exact-commit CI are required before merge; no FINAL or human acceptance event is implied.
+
+Quality proposal: full routed scoring, dense candidate search, bounded rip-up/reroute, exact visible route cache, primary editor controls, renderer adapter, common benchmarks, and handoff documentation. The branch is a review candidate; do not merge or FINAL until actual group review. Consult current CI and `TEST_EVIDENCE.md`.

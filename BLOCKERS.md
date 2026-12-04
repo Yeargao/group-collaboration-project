@@ -12,3 +12,5 @@ Unrelated region bounds are now considered in automatic routing when using the f
 The sparse large-case benchmark now exercises routing as well as placement; it does not establish dense large-case latency or quality. For >100 edges, routing uses a bounded recent-edge conflict window. Unrelated region avoidance is best effort, and impossible routes can still fall back to visible direct paths.
 
 The dense 40/369 proxy case remains difficult despite extra candidates. New full-route refinement and stronger bend-crossing classification require fresh benchmark evidence. Do not claim that every dense graph improves or that the two editors are fully interchangeable.
+
+Snapshot ac1459c4 full CI passed; actual dense 12/18 crossings improved 18 -> 15 with zero shared length, but this is not a guarantee for dense 40/369 or 500-node graphs. Renderer adapter and proposed contract are ready for external review; actual external model/shape-size agreement, human visual/WCAG judgment, actual group protocol events and FINAL are pending. See docs/review-handoff.md.

@@ -10,3 +10,5 @@ Source: professor's assignment in the shared chat; smart initial placement is sp
 Primary editor must retain nested region creation, click-to-connect, waypoint insertion/deletion/reset, fit view, strict validation, browser-local and downloadable save, parallel/reverse/self-loop routing, and all existing source tests. Alternative editor remains available and tested.
 
 Follow-up: common full-route candidate evaluation, saved visible route cache, graph-only import, bounded large placement, undo/redo, confirmed state/edge deletion, viewport controls and primary responsive test coverage. Region deletion is not required and remains disabled. Human and cross-group acceptance are separate.
+
+Renderer integration proposal: graph-only import and plain JSON geometry export with both logical and projected endpoints. External groups must confirm the contract with actual source models. Human visual and group acceptance remain separate.
