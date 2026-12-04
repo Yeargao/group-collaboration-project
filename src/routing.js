@@ -19,7 +19,7 @@ function crowded(a,b,c,d){
  const overlap=Math.min(u,Math.max(proj(c),proj(d)))-Math.max(0,Math.min(proj(c),proj(d)));
  return overlap>12&&Math.max(normal(c),normal(d))<LANE_GAP;
 }
-function obstacleList(v,a,b){return v.nodes.filter(n=>n.id!==a.id&&n.id!==b.id).map(n=>({l:n.x-R-PAD,r:n.x+R+PAD,t:n.y-R-PAD,b:n.y+R+PAD}));}
+function obstacleList(v,a,b){const nodes=v.nodes.filter(n=>n.id!==a.id&&n.id!==b.id).map(n=>({l:n.x-R-PAD,r:n.x+R+PAD,t:n.y-R-PAD,b:n.y+R+PAD}));const inside=(id,region)=>{while(id!=null){if(id===region)return true;id=v.parent?.get(id);}return false;};for(const r of v.regions??[]){const p=r.bounds;if(p&&!inside(a.id,r.id)&&!inside(b.id,r.id))nodes.push({l:p.x-PAD,r:p.x+p.width+PAD,t:p.y-PAD,b:p.y+p.height+PAD});}return nodes;}
 function clear(a,b,obs){return !obs.some(o=>hits(a,b,o));}
 function pointSegmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return dist(p,point(a.x+t*dx,a.y+t*dy));}
 function bendClearance(a,b){let cost=0;for(const q of a.slice(1,-1)){let d=Infinity;for(let i=1;i<b.length;i++)d=Math.min(d,pointSegmentDistance(q,b[i-1],b[i]));if(d<16)cost+=45*(16-d);}return cost;}
@@ -43,6 +43,7 @@ function gridPath(a,b,obs,prior){
 function automatic(edge,v,prior){const a=v.nodes.find(n=>n.id===edge.visibleSource),b=v.nodes.find(n=>n.id===edge.visibleTarget);if(!a||!b)return [];
  const obs=obstacleList(v,a,b),siblings=v.edges.filter(e=>(e.visibleSource===a.id&&e.visibleTarget===b.id)||(e.visibleSource===b.id&&e.visibleTarget===a.id)).sort((x,y)=>x.id.localeCompare(y.id)),lane=siblings.findIndex(e=>e.id===edge.id);
  if(a.id===b.id){const d=42+14*Math.max(0,lane);const candidates=[1,-1].map(s=>[point(a.x+13,a.y+s*14),point(a.x+d,a.y+s*d),point(a.x-d,a.y+s*d),point(a.x-13,a.y+s*14)]);return candidates.find(p=>p.slice(1).every((q,i)=>clear(p[i],q,obs)))||candidates[0];}
+ if(v.edges.length>100&&siblings.length===1&&dist(a,b)>2*R&&clear(a,b,obs)){const direct=[trim(a,b),trim(b,a)];if(score(direct,prior)<=dist(direct[0],direct[1])+8+EPS)return direct;}
  const dx=b.x-a.x,dy=b.y-a.y,off=(lane-(siblings.length-1)/2)*24,mid=point((a.x+b.x)/2+(dist(a,b)?-dy/dist(a,b)*off:0),(a.y+b.y)/2+(dist(a,b)?dx/dist(a,b)*off:off));
  const raw=[[a,b],[a,point(a.x,b.y),b],[a,point(b.x,a.y),b],[a,mid,b],[a,point(mid.x,a.y),point(mid.x,b.y),b],[a,point(a.x,mid.y),point(b.x,mid.y),b]];
  const valid=[];const add=path=>{const p=simplify(path);if(p.length<2)return;if(p.length>2&&(dist(a,p[1])<R+8||dist(b,p.at(-2))<R+8))return;if(p.slice(1).every((q,i)=>clear(p[i],q,obs))){p[0]=trim(a,p[1]);p[p.length-1]=trim(b,p.at(-2));valid.push(p);}};
@@ -55,12 +56,24 @@ function automatic(edge,v,prior){const a=v.nodes.find(n=>n.id===edge.visibleSour
  const nearest=(values,mid)=>[...new Set(values)].sort((x,y)=>Math.abs(x-mid)-Math.abs(y-mid)||x-y).slice(0,24);
  for(const y of nearest(ys,(a.y+b.y)/2))add([a,point(a.x,y),point(b.x,y),b]);
  for(const x of nearest(xs,(a.x+b.x)/2))add([a,point(x,a.y),point(x,b.y),b]);
+ // Outer perimeter lanes remain candidates even when nearest-lane search is truncated.
+ for(const y of [Math.min(a.y,b.y,...obs.map(o=>o.t))-LANE_GAP,Math.max(a.y,b.y,...obs.map(o=>o.b))+LANE_GAP])add([a,point(a.x,y),point(b.x,y),b]);
+ for(const x of [Math.min(a.x,b.x,...obs.map(o=>o.l))-LANE_GAP,Math.max(a.x,b.x,...obs.map(o=>o.r))+LANE_GAP])add([a,point(x,a.y),point(x,b.y),b]);
  if(siblings.length>1){for(const k of [24,-24,36,-36,42,-42,48,-48,72,-72]){const d=dist(a,b)||1,m=point((a.x+b.x)/2-dy/d*k,(a.y+b.y)/2+dx/d*k);add([a,m,b]);add([a,point(m.x,a.y),point(m.x,b.y),b]);add([a,point(a.x,m.y),point(b.x,m.y),b]);}}
  if(!valid.length||(v.edges.length<=100&&(siblings.length>1||prior.some(p=>p.slice(1).some((q,i)=>proper(a,b,p[i],q))))) ){const p=gridPath(a,b,obs,prior);if(p)add(p);}
  if(!valid.length)return [trim(a,b),trim(b,a)]; // unavoidable/oversized case: visible fallback, no state movement
- valid.sort((p,q)=>score(p,prior)-score(q,prior));return valid[0];
+ // Compute the score of each candidate once, preserving stable tie order.
+ let best=valid[0],cost=score(best,prior);for(let i=1;i<valid.length;i++){const c=score(valid[i],prior);if(c<cost){best=valid[i];cost=c;}}return best;
 }
 function manualPath(e,v,layout){if(e.source!==e.visibleSource||e.target!==e.visibleTarget)return null;const r=layout.routes[e.id];if(!r?.manual||!r.waypoints.length)return null;const a=v.nodes.find(n=>n.id===e.visibleSource),b=v.nodes.find(n=>n.id===e.visibleTarget);if(!a||!b)return [];return [trim(a,r.waypoints[0]),...r.waypoints,trim(b,r.waypoints.at(-1))];}
-export function routeVisibleEdges(v,layout){const result=new Map(),prior=[];const edges=[...v.edges].sort((a,b)=>a.id.localeCompare(b.id));for(const e of edges){const p=manualPath(e,v,layout);if(p){result.set(e.id,p);prior.push(p);}}for(const e of edges){if(result.has(e.id))continue;const p=automatic(e,v,prior);result.set(e.id,p);prior.push(p);}return result;}
+// Prefer nearby paths to arbitrary recency, with a deterministic bounded window.
+export function relevantPrior(edge,v,prior,limit=32){
+ const a=v.nodes.find(n=>n.id===edge.visibleSource),b=v.nodes.find(n=>n.id===edge.visibleTarget);if(!a||!b)return prior.slice(-limit);
+ const l=Math.min(a.x,b.x)-48,r=Math.max(a.x,b.x)+48,t=Math.min(a.y,b.y)-48,bot=Math.max(a.y,b.y)+48;
+ const distance=p=>{let best=Infinity;for(let i=1;i<p.length;i++){const u=p[i-1],w=p[i];const dx=Math.max(0,l-Math.max(u.x,w.x),Math.min(u.x,w.x)-r),dy=Math.max(0,t-Math.max(u.y,w.y),Math.min(u.y,w.y)-bot);best=Math.min(best,dx*dx+dy*dy);}return best;};
+ return prior.map((p,i)=>({p,i,d:distance(p)})).sort((a,b)=>a.d-b.d||b.i-a.i).slice(0,limit).map(x=>x.p);
+}
+export function routeVisibleEdges(v,layout,order='id',conflicts='recent'){const result=new Map(),prior=[];const edges=[...v.edges].sort((a,b)=>a.id.localeCompare(b.id));if(order==='reverse')edges.reverse();if(order==='long'){const m=new Map(v.nodes.map(n=>[n.id,n]));const len=e=>dist(m.get(e.visibleSource),m.get(e.visibleTarget));edges.sort((a,b)=>len(b)-len(a)||a.id.localeCompare(b.id));}for(const e of edges){const p=manualPath(e,v,layout);if(p){result.set(e.id,p);prior.push(p);}}for(const e of edges){if(result.has(e.id))continue;const relevant=v.edges.length>100?(conflicts==='spatial'?relevantPrior(e,v,prior):prior.slice(-32)):prior;const p=automatic(e,v,relevant);result.set(e.id,p);prior.push(p);}return result;}
+export function rerouteEdge(edge,v,otherRoutes){return automatic(edge,v,otherRoutes);}
 export function edgePoints(edge,visible,layout){return routeVisibleEdges(visible,layout).get(edge.id)||[];}
 export function routeMetrics(routes){const paths=[...routes.values()];let crossings=0,overlapPairs=0,crowdedPairs=0,length=0,bends=0;for(let i=0;i<paths.length;i++){const p=paths[i];bends+=Math.max(0,p.length-2);for(let k=1;k<p.length;k++){length+=dist(p[k-1],p[k]);for(let j=0;j<i;j++){const q=paths[j];for(let l=1;l<q.length;l++){if(proper(p[k-1],p[k],q[l-1],q[l]))crossings++;if(overlaps(p[k-1],p[k],q[l-1],q[l]))overlapPairs++;else if(crowded(p[k-1],p[k],q[l-1],q[l]))crowdedPairs++;}}}}return {crossings,overlapPairs,crowdedPairs,length,bends};}

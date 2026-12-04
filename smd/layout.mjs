@@ -78,7 +78,7 @@ export function evaluate(g){
  }
  return {crossings,overlaps,obstructions,length:Math.round(length),bends,sharedLength:Math.round(sharedLength)};
 }
-function arrange(g,method,direction){
+export function arrange(g,method,direction){
  const l={positions:Object.create(null),regions:Object.create(null),routes:Object.create(null)};
  const all=[...g.nodes,...g.regions],map=new Map(all.map(x=>[x.id,x])),rs=new Set(g.regions.map(x=>x.id));
  function childOf(id,parent){let x=map.get(id);while(x&&(x.parent??null)!==parent)x=map.get(x.parent);return x?.id;}

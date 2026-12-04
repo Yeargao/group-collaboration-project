@@ -17,9 +17,13 @@ export function validateDocument(d){
  for(const p of Object.values(positions))if(!xy(p))fail('node coordinate');
  for(const r of Object.values(bounds))if(!xy(r)||!finite(r.width)||r.width<38||!finite(r.height)||r.height<38||typeof r.collapsed!=='boolean')fail('region geometry');
  for(const r of Object.values(routes))if(!object(r)||typeof r.manual!=='boolean'||!Array.isArray(r.waypoints)||!r.waypoints.every(xy))fail('edge waypoints');
+ if(d.layout.routingOrder!==undefined&&!['id','reverse','long','refine-id','refine-reverse','refine-long','refine-alt','dense-spatial','dense-long'].includes(d.layout.routingOrder))fail('routing order');
+ const cache=d.layout.resolved;if(cache!==undefined&&(!object(cache)||typeof cache.signature!=='string'||!object(cache.paths)||Object.entries(cache.paths).some(([id,p])=>!edgeIds.has(id)||!Array.isArray(p)||!p.every(xy))))fail('resolved routes');
  return d;
 }
 export function serialize(doc){return JSON.stringify(validateDocument(doc),null,2);}
 export function deserialize(text){return validateDocument(JSON.parse(text));}
+// Import raw graph only after validating topology with placeholder geometry; saved layouts are never regenerated.
+export function importDocument(text,layoutFactory){const d=JSON.parse(text);if(d?.layout!==undefined)return validateDocument(d);if(!object(d)||d.version!==1||!object(d.graph))fail('version or root');const {nodes,regions,edges}=d.graph;if(![nodes,regions,edges].every(Array.isArray))fail('graph arrays');const map=(a,fn)=>Object.fromEntries(a.map(n=>[n?.id,fn()]));const placeholder={positions:map(nodes,()=>({x:0,y:0})),regions:map(regions,()=>({x:0,y:0,width:100,height:100,collapsed:false})),routes:map(edges,()=>({manual:false,waypoints:[]}))};validateDocument({...d,layout:placeholder});return validateDocument({...d,layout:layoutFactory(d.graph)});}
 export function saveLocal(doc,storage=globalThis.localStorage){storage.setItem('smd-document-v1',serialize(doc));}
 export function loadLocal(storage=globalThis.localStorage){const s=storage.getItem('smd-document-v1');return s===null?null:deserialize(s);}

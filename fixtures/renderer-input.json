@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "graph": {
+    "nodes": [
+      {
+        "id": "Idle",
+        "parentId": null
+      },
+      {
+        "id": "Boot",
+        "parentId": "Active"
+      },
+      {
+        "id": "Monitor",
+        "parentId": "Active"
+      },
+      {
+        "id": "Off",
+        "parentId": null
+      }
+    ],
+    "regions": [
+      {
+        "id": "Active",
+        "parentId": null
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "Idle",
+        "target": "Boot"
+      },
+      {
+        "id": "e2",
+        "source": "Boot",
+        "target": "Monitor"
+      },
+      {
+        "id": "e3",
+        "source": "Monitor",
+        "target": "Off"
+      }
+    ]
+  }
+}
