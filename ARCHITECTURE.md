@@ -11,3 +11,5 @@ Algorithm: recursively lay out containment groups; project cross-boundary edges 
 `src/optimize.js` compares bounded candidate placements from both implementations using `src/quality.js` and the primary router. Optional `layout.routingOrder` and signature-keyed `layout.resolved` preserve exact visible polylines on reload. Old v1 documents remain accepted; stale cache is recalculated. See [quality review](docs/quality-review.md).
 
 `src/integration.js` is the plain-JSON boundary for upstream graph producers and renderers. The original graph remains authoritative; projected endpoints are view-only. The two editors remain available for comparison; the root editor is canonical.
+
+The primary browser entry uses a generated classic bundle (tools/build-standalone.mjs, dist/editor.bundle.js) to support both HTTP and local file URLs without ES-module CORS/MIME issues. ES modules remain the single source of truth and the bundle is verified byte-for-byte in CI. The restricted generator supports only the current static named-import/export subset and rejects unsupported module syntax; no runtime package or eval is used by the delivered bundle.
