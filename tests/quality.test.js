@@ -26,5 +26,5 @@ test('exact resolved routes survive save/load; cache invalidates on geometry and
 });
 test('100, 200, 500-node sparse graph placement is bounded and complete',()=>{
  for(const n of [100,200,500]){const graph={nodes:Array.from({length:n},(_,i)=>({id:'n'+i,parentId:null})),regions:[],edges:Array.from({length:n-1},(_,i)=>({id:'e'+i,source:'n'+i,target:'n'+(i+1)}))};
- const result=optimizeLayout(graph);assert.equal(result.bounded,true);assert.equal(Object.keys(result.layout.positions).length,n);assert.equal(Object.keys(result.layout.routes).length,n-1);}
+ const result=optimizeLayout(graph);assert.equal(result.bounded,true);assert.equal(Object.keys(result.layout.positions).length,n);assert.equal(Object.keys(result.layout.routes).length,n-1);const paths=resolvedRoutes({graph,layout:result.layout});assert.equal(paths.size,n-1);assert.ok([...paths.values()].every(p=>p.length>=2));}
 });

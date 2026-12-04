@@ -8,7 +8,7 @@ export function geometryView(doc){const v=visibleGraph(doc);return {...v,parent:
 export function alternativePlacement(graph,method,direction){
  const g={nodes:graph.nodes.map(n=>({id:n.id,parent:n.parentId})),regions:graph.regions.map(n=>({id:n.id,parent:n.parentId})),edges:graph.edges};
  const l=arrange(g,method,direction);
- return {positions:l.positions,regions:Object.fromEntries(Object.entries(l.regions).map(([id,b])=>[id,{x:b.x,y:b.y,width:b.w,height:b.h,collapsed:false}])),routes:Object.fromEntries(graph.edges.map(e=>[e.id,{manual:false,waypoints:[]}]))};
+ return {positions:Object.fromEntries(Object.entries(l.positions)),regions:Object.fromEntries(Object.entries(l.regions).map(([id,b])=>[id,{x:b.x,y:b.y,width:b.w,height:b.h,collapsed:false}])),routes:Object.fromEntries(graph.edges.map(e=>[e.id,{manual:false,waypoints:[]}]))};
 }
 // The previous primary placement is always a candidate. Full routed scoring
 // is deliberately bounded; large graphs retain the existing scalable placement.

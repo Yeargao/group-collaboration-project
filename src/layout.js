@@ -157,6 +157,16 @@ export function compareLayouts(ids,edges,sizes){
       for(const mode of ['top','center','stagger'])offer(`${method}/${seed}/${i+1}/${mode}`,place(layers,sizes,mode));
     }
   }
+  // Dense graphs often have nearly singleton ranks. Try compressed ranks and
+  // bounded non-adjacent swaps; retain the original eligibility constraints.
+  if(ids.length>=12&&ids.length<=60&&edges.length>=2*ids.length&&edges.length<=500){
+    const grouped=()=>{const map=new Map();for(const id of ids){const x=best.layout.positions[id].x;if(!map.has(x))map.set(x,[]);map.get(x).push(id);}return [...map.entries()].sort((a,b)=>a[0]-b[0]).map(([,l])=>l.sort((a,b)=>best.layout.positions[a].y-best.layout.positions[b].y));};
+    const original=grouped();for(const factor of [2,3,4]){const merged=[];for(let i=0;i<original.length;i+=factor)merged.push(original.slice(i,i+factor).flat());for(const mode of ['center','stagger'])offer('compressed/'+factor+'/'+mode,place(merged,sizes,mode));}
+    const layers=grouped();let budget=32;
+    for(let k=0;k<layers.length&&budget;k++)for(let i=0;i<layers[k].length-1&&budget;i++)for(let j=i+1;j<layers[k].length&&budget;j++){
+      const before=best,l=layers[k];[l[i],l[j]]=[l[j],l[i]];offer('sifting/'+k+'/'+i+'/'+j,place(layers,sizes,'center'));budget--;if(best===before)[l[i],l[j]]=[l[j],l[i]];
+    }
+  }
   return {best,candidates};
 }
 export function layoutLevel(ids,edges,sizes){return compareLayouts(ids,edges,sizes).best.layout;}
