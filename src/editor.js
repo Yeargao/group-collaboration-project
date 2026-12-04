@@ -3,7 +3,7 @@ import {visibleGraph,toggleRegion,moveNode,fitRegions} from './hierarchy.js';
 import {optimizeLayout,resolvedRoutes} from './optimize.js';
 import {createHistory} from './history.js';
 import {importDocument} from './storage.js';
-import {serialize,deserialize,saveLocal,loadLocal} from './storage.js';
+import {serialize,saveLocal,loadLocal} from './storage.js';
 const $=id=>document.getElementById(id),svg=$('canvas'),ns='http://www.w3.org/2000/svg';
 const fresh=()=>({version:1,graph:structuredClone(sample),layout:optimizeLayout(sample).layout});
 let doc,drag=null,edgeMode=false,source=null,menuId=null,selected=null,rendered=new Map(),selectedNode=null,gestureBefore=null,loadSequence=0;

@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {sample} from '../fixtures/sample.js';
 import {initialLayout,visibleGraph,toggleRegion} from '../src/hierarchy.js';
 import {routeVisibleEdges} from '../src/routing.js';
-import {optimizeLayout,geometryView,resolvedRoutes,signature} from '../src/optimize.js';
+import {optimizeLayout,geometryView,resolvedRoutes,signature,routeStrategy} from '../src/optimize.js';
 import {evaluateGeometry,compareQuality} from '../src/quality.js';
 import {serialize,deserialize} from '../src/storage.js';
 const make=graph=>({version:1,graph:structuredClone(graph),layout:optimizeLayout(graph).layout});
@@ -27,4 +27,14 @@ test('exact resolved routes survive save/load; cache invalidates on geometry and
 test('100, 200, 500-node sparse graph placement is bounded and complete',()=>{
  for(const n of [100,200,500]){const graph={nodes:Array.from({length:n},(_,i)=>({id:'n'+i,parentId:null})),regions:[],edges:Array.from({length:n-1},(_,i)=>({id:'e'+i,source:'n'+i,target:'n'+(i+1)}))};
  const result=optimizeLayout(graph);assert.equal(result.bounded,true);assert.equal(Object.keys(result.layout.positions).length,n);assert.equal(Object.keys(result.layout.routes).length,n-1);const paths=resolvedRoutes({graph,layout:result.layout});assert.equal(paths.size,n-1);assert.ok([...paths.values()].every(p=>p.length>=2));}
+});
+
+test('true crossing at a bend is distinguished from a tangent contact',()=>{
+ const v={nodes:[],regions:[],edges:[{id:'a'},{id:'b'}]},g={nodes:[],regions:[]};
+ const p=new Map([['a',[{x:-10,y:0},{x:0,y:0},{x:0,y:10}]],['b',[{x:-10,y:10},{x:10,y:-10}]]]);
+ const m=evaluateGeometry(v,p,g);assert.equal(m.crossings,1);assert.equal(m.contacts,0);
+});
+test('refinement keeps manual control points and cannot worsen its primary seed',()=>{
+ const doc={version:1,graph:structuredClone(sample),layout:initialLayout(sample)};doc.layout.routes.e1={manual:true,waypoints:[{x:20,y:30}]};
+ const v=geometryView(doc),old=routeStrategy(doc,'id'),next=routeStrategy(doc,'refine-id');assert.deepEqual(next.get('e1'),old.get('e1'));assert.ok(compareQuality(evaluateGeometry(v,next,doc.graph),evaluateGeometry(v,old,doc.graph))<=0);
 });

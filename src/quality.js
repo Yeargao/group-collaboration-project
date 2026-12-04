@@ -10,6 +10,8 @@ function intersection(a,b,c,d){
  if(t < -EPS||t>1+EPS||u < -EPS||u>1+EPS)return null;
  return {x:a.x+t*dx,y:a.y+t*dy,proper:t>EPS&&t<1-EPS&&u>EPS&&u<1-EPS};
 }
+// At an interior bend, two polylines cross iff their incident rays alternate.
+function crossesAt(p,q,h){const angles=path=>{const a=[];for(let i=1;i<path.length;i++){const u=path[i-1],v=path[i];if(pointSegment(h,u,v)>EPS)continue;for(const z of [u,v])if(!near(z,h)){const t=Math.atan2(z.y-h.y,z.x-h.x);if(!a.some(x=>Math.abs(Math.sin((x-t)/2))<EPS))a.push(t);}}return a;};const a=angles(p),b=angles(q);if(a.length!==2||b.length!==2||a.some(x=>b.some(y=>Math.abs(Math.sin((x-y)/2))<EPS)))return false;const order=[...a.map(x=>[x,0]),...b.map(x=>[x,1])].sort((x,y)=>x[0]-y[0]);return order.every((x,i)=>x[1]!==order[(i+1)%4][1]);}
 function shared(a,b,c,d){
  if(Math.abs(cross(a,b,c))>EPS||Math.abs(cross(a,b,d))>EPS)return 0;
  const len=dist(a,b);if(len<EPS)return 0;
@@ -39,10 +41,10 @@ export function evaluateGeometry(v,routes,graph){
     if((near(h,p[0])||near(h,p.at(-1)))&&(near(h,q[0])||near(h,q.at(-1))))continue;
     const old=events.find(x=>near(x,h));if(old)old.proper||=h.proper;else events.push(h);
    }
-   for(const h of events)if(h.proper)crossings++;else contacts++;
+   for(const h of events)if(h.proper||crossesAt(p,q,h))crossings++;else contacts++;
   }
  }
  return {missing,overlaps,obstructions,crossings,contacts,regionHits,sharedLength,length,bends};
 }
-export function qualityScore(m){return [m.missing,m.overlaps+m.obstructions,m.crossings,m.contacts,m.regionHits,m.sharedLength,m.length+20*m.bends];}
+export function qualityScore(m){return [m.missing,m.overlaps+m.obstructions+m.regionHits,m.crossings,m.contacts,m.sharedLength,m.length+20*m.bends];}
 export function compareQuality(a,b){const x=qualityScore(a),y=qualityScore(b);for(let i=0;i<x.length;i++)if(Math.abs(x[i]-y[i])>EPS)return x[i]-y[i];return 0;}

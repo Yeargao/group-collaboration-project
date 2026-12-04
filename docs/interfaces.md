@@ -5,3 +5,5 @@ P01: src/layout.js exports layoutLevel(ids,edges,sizes) -> {positions,w,h}; posi
 Optional additive v1 fields: `layout.routingOrder` (`id`, `reverse`, `long`) and `layout.resolved` (`{signature,paths}`); resolved paths are full visible polylines keyed by edge ID. Ignore cache if geometry/signature differs. `optimizeLayout(graph)` returns layout and candidate quality report. External agreement remains pending.
 
 Graph-only import: `{version:1,graph:{nodes,regions,edges}}` with explicit `parentId` (null for root); topology validated before initial placement. Saved `layout` is authoritative. Renderer integration may call `geometryView(doc)` and `resolvedRoutes(doc)`; the current editor uses fixed circle geometry and external shape-size/port contract still needs agreement.
+
+Routing order additionally supports `refine-id`, `refine-reverse`, `refine-long`, `refine-alt` (bounded full-route refinement). Native alternative seed is only used for flat automatic graphs; hierarchical/manual graphs fall back to the primary seed. Logical endpoints remain unchanged.
