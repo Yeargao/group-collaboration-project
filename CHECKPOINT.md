@@ -1,0 +1,2 @@
+# Integration checkpoint
+Development branch feature/smd-layout, draft PR #2. Do not submit before group review. Prior commit 40987730282f0fcbb29c6674b8b4b6395797fa78 passed four Python and seven Node tests plus five benchmark cases in Actions run 47290981082. Later changes require fresh CI. Proposed responsibilities in assignment.md need confirmation by real members. Use SYNC/PUB/REV/INT/TEST with local agent and actual member identity; no fabricated group events.

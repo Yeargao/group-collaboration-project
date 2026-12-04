@@ -22,3 +22,6 @@ jobs:
       - run: node --test tests/smd.test.mjs
       - run: node --check smd/editor.mjs
       - run: node benchmarks/layout.mjs
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser_e2e.py

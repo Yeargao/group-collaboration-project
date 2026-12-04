@@ -1,7 +1,7 @@
 // Stable logical graph, separate from persistent geometry.
 export const R=20;
 export const clone=x=>JSON.parse(JSON.stringify(x));
-const id=x=>typeof x==='string' && /^[A-Za-z0-9_-]{1,80}$/.test(x);
+const id=x=>typeof x==='string' && /^[A-Za-z0-9_-]{1,80}$/.test(x) && !Object.hasOwn(Object.prototype,x);
 const finite=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7;
 const point=p=>p&&finite(p.x)&&finite(p.y);
 export function validate(g){

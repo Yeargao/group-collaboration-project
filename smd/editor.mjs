@@ -12,12 +12,12 @@ function fit(){const v=visible(g),rr=routes(g);const pts=[...v.nodes.flatMap(n=>
 function draw(full=true){
  if(!fitted)fit();const v=visible(g),rr=routes(g);svg.replaceChildren();
  const defs=elem('defs'),marker=elem('marker',{id:'arrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'},defs);elem('path',{d:'M0 0 L8 4 L0 8Z',fill:'#455569'},marker);
- for(const r of v.regions){const p=elem('g',{'data-region':r.id,class:'region'+(r.id===selection?' chosen':'')});elem('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:6},p);const t=elem('text',{x:r.x+9,y:r.y+17},p);t.textContent=r.id;}
+ for(const r of v.regions.slice().sort((a,b)=>b.w*b.h-a.w*a.h)){const p=elem('g',{'data-region':r.id,class:'region'+(r.id===selection?' chosen':'')});elem('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:6},p);const t=elem('text',{x:r.x+9,y:r.y+17},p);t.textContent=r.id;}
  for(const e of rr){const d=e.points.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');
   elem('path',{d,class:'edge'+(e.id===selectedEdge?' chosen':''),'marker-end':'url(#arrow)'});elem('path',{d,class:'edge-hit','data-edge':e.id});
  }
  for(const n of v.nodes){const p=elem('g',{'data-node':n.id,class:'node'+(n.id===selection?' chosen':'')});elem('circle',{cx:n.x,cy:n.y,r:20},p);const t=elem('text',{x:n.x,y:n.y+4,'text-anchor':'middle'},p);t.textContent=n.id;}
- const e=rr.find(e=>e.id===selectedEdge);if(e&&e.a===e.source&&e.b===e.target&&e.a!==e.b){(g.layout.routes[e.id]??e.points.slice(1,-1)).forEach((p,i)=>elem('circle',{cx:p.x,cy:p.y,r:6,class:'bend','data-bend':i}));}
+ const e=rr.find(e=>e.id===selectedEdge);if(e&&e.a===e.source&&e.b===e.target ){(g.layout.routes[e.id]??e.points.slice(1,-1)).forEach((p,i)=>elem('circle',{cx:p.x,cy:p.y,r:6,class:'bend','data-bend':i}));}
  if(full){
   const ids=[...g.nodes,...g.regions].map(n=>[n.id,n.id]),visibleIds=[...v.nodes,...v.regions].map(n=>[n.id,n.id]);
   optionList('selected',[['','None'],...visibleIds],selection);
@@ -25,7 +25,7 @@ function draw(full=true){
   optionList('source',ids,$('source').value);optionList('target',ids,$('target').value);
   optionList('edge',[['','None'],...rr.map(e=>[e.id,e.id+' ('+e.a+' → '+e.b+')'])],selectedEdge);
   $('toggle').disabled=!g.layout.regions[selection];
-  const m=evaluate(g);$('metrics').textContent='Crossings: '+m.crossings+' | Obstructions: '+m.obstructions+' | Overlaps: '+m.overlaps+' | Length: '+m.length+' | Bends: '+m.bends;
+  const m=evaluate(g);$('metrics').textContent='Crossings: '+m.crossings+' | Obstructions: '+m.obstructions+' | Overlaps: '+m.overlaps+' | Length: '+m.length+' | Bends: '+m.bends+' | Shared edge length: '+m.sharedLength;
  }
 }
 function world(e){const p=new DOMPoint(e.clientX,e.clientY);return p.matrixTransform(svg.getScreenCTM().inverse());}
@@ -37,7 +37,7 @@ function adjustBounds(){ // expand containing boundaries to include direct child
   if(!children.length)continue;const x=Math.min(b.x,...children.map(n=>n.x-25)),y=Math.min(b.y,...children.map(n=>n.y-25)),right=Math.max(b.x+b.w,...children.map(n=>n.x+n.w+25)),bottom=Math.max(b.y+b.h,...children.map(n=>n.y+n.h+25));Object.assign(b,{x,y,w:right-x,h:bottom-y});
  }
 }
-function editableEdge(){const e=routes(g).find(e=>e.id===selectedEdge);if(!e||e.a!==e.source||e.b!==e.target||e.a===e.b)throw Error('Select a visible non-loop transition with original endpoints');return e;}
+function editableEdge(){const e=routes(g).find(e=>e.id===selectedEdge);if(!e||e.a!==e.source||e.b!==e.target)throw Error('Select a visible transition with original endpoints');return e;}
 function ensureBends(e){if(!g.layout.routes[e.id]?.length){const p=e.points;g.layout.routes[e.id]=p.length>2?p.slice(1,-1).map(x=>({...x})):[{x:(p[0].x+p.at(-1).x)/2,y:(p[0].y+p.at(-1).y)/2}];}return g.layout.routes[e.id];}
 function nearestSegment(points,p){let best=0,min=Infinity;for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);if(d<min){min=d;best=i;}}return best;}
 svg.addEventListener('pointerdown',e=>{
