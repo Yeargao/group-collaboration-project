@@ -19,9 +19,14 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s tests -v
+      - run: npm test
+      - run: node tests/layout-benchmark.mjs
       - run: node --test tests/smd.test.mjs
       - run: node --check smd/editor.mjs
+      - run: for file in src/*.js; do node --check "$file"; done
       - run: node benchmarks/layout.mjs
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser_e2e.py
+
+      - run: python tools/browser_test.py

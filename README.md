@@ -1,46 +1,44 @@
-# Group Collaboration Software — educational starter implementation
+# UML / SysML State Machine Diagram Layout Editor
 
-This is a **partial implementation / starter project**, not a verified full submission of the v0.1 specification. The authoritative eight specification files are in `specs/`. Python 3.10+ and Git are required; a GitHub remote named `origin` is required for publishing.
+This original group collaboration repository also contains the SMD layout assignment. The primary editor is at the repository root; the independent earlier editor is retained at `smd/` for comparison.
 
-## Current SMD assignment
-The new SMD editor is in `smd/`. Run `python -m http.server 8000` from the repository root and open http://localhost:8000/smd/. See REQUIREMENTS.md and ARCHITECTURE.md for acceptance and graph API. The previous example parser branches are not the SMD assignment.
-Run `node --test tests/smd.test.mjs`, `node benchmarks/layout.mjs`, and `python -m unittest discover -s tests -v`. Browser E2E requires Playwright (see CI).
- 
-## Quick start (PowerShell)
+## Run the assignment
 
-```powershell
+Requires Python 3.10+, Node.js 20+, Git. No runtime npm dependencies.
+
+```bash
+python -m http.server 8000
+```
+
+Open http://localhost:8000/ for the primary editor, or http://localhost:8000/smd/ for the alternative editor.
+
+Primary editor: automatic hierarchical layout, cycle handling, dummy vertices for long edges, barycenter/median sweeps and local transpose; parallel/reverse edge routing, obstacle avoidance, node drag, nested node/region creation, click source/target to create transitions, double-click an edge to add a waypoint, right-click a waypoint to delete it, reset selected route, dotted regions, right-click collapse/expand, fit view, JSON download/import and browser-local save. Reopening a saved document does not regenerate node placement.
+
+## Verification
+
+```bash
+npm test
+node tests/layout-benchmark.mjs
+node --test tests/smd.test.mjs
+node benchmarks/layout.mjs
+python -m unittest discover -s tests -v
+python -m pip install playwright==1.51.0
+python -m playwright install chromium
+python tools/browser_test.py
+python tests/browser_e2e.py
+```
+
+[Actions](https://github.com/Yeargao/group-collaboration-project/actions) provides exact-commit test results. See [requirements](REQUIREMENTS.md), [architecture](ARCHITECTURE.md), [source provenance and feature matrix](docs/porting.md), [test evidence](TEST_EVIDENCE.md), and [limitations](BLOCKERS.md).
+
+## Collaboration tool
+
+The existing `groupctl`, `.group/`, and eight `specs/` documents remain here. Group ID and member records have not been replaced by those of the other repository. Follow [AGENTS.md](AGENTS.md) (also available as GEMINI.md) for SYNC/PUB/REV/INT/TEST/STATUS/FINAL. Dispatcher changes are out of scope.
+
+```bash
 python -m groupctl --help
-python -m groupctl init --group G-12
-python -m groupctl member P17 Alice
-python -m groupctl identity P17
-# commit/push the .group metadata and configure GitHub origin
-# create a personal branch: git switch -c people/P17/parser
-python -m groupctl status
+python -m groupctl identity YOUR_REGISTERED_PERSON_ID
 python -m groupctl sync
+python -m groupctl status
 ```
 
-For a finished coherent change, inspect and commit it first, then:
-
-```powershell
-python -m groupctl pub --summary "Implement parser" --test "python -m unittest discover -s tests"
-python -m groupctl inspect C-xxxxxxxx
-python -m groupctl integrate C-xxxxxxxx
-```
-
-To publish an event, create a JSON payload with the event-type-specific fields from `specs/03_event_format_contract.md`, then:
-
-```powershell
-python -m groupctl record review review_payload.json --push
-```
-
-## Important limitations
-
-- `groupctl` provides mechanical primitives; the AI agent must do actual code review, test execution, conflict resolution, and semantic verification.
-- `sync` fetches remote event trees and tracks newly observed IDs locally; AI semantic review and verification are still required.
-- `pub` requires a previously committed clean worktree and does not itself run tests or scan secrets. The agent must perform those steps.
-- `integrate` merges but does not automatically run tests, create integration records, or push the integrated branch.
-- `record` checks required fields and common value types; full schema validation and real collaboration acceptance remain pending.
-- `FINAL` is documented in `AGENTS.md` but not yet automated by the CLI.
-- Fetched remote branch events are discovered without merging unrelated feature code.
-
-Do not claim the teacher's 15-step demonstration is complete until it has been exercised with three clones and GitHub, including a real conflict and finalization.
+Use personal branches and real participant identities. Do not claim group acceptance or finalization until actually performed. The collaboration client is a partial implementation; the AI agent performs review, actual test execution, conflict resolution, semantic checks and finalization steps as described in the specifications.
