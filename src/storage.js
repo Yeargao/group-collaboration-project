@@ -23,5 +23,7 @@ export function validateDocument(d){
 }
 export function serialize(doc){return JSON.stringify(validateDocument(doc),null,2);}
 export function deserialize(text){return validateDocument(JSON.parse(text));}
+// Import raw graph only after validating topology with placeholder geometry; saved layouts are never regenerated.
+export function importDocument(text,layoutFactory){const d=JSON.parse(text);if(d?.layout!==undefined)return validateDocument(d);if(!object(d)||d.version!==1||!object(d.graph))fail('version or root');const {nodes,regions,edges}=d.graph;if(![nodes,regions,edges].every(Array.isArray))fail('graph arrays');const map=(a,fn)=>Object.fromEntries(a.map(n=>[n?.id,fn()]));const placeholder={positions:map(nodes,()=>({x:0,y:0})),regions:map(regions,()=>({x:0,y:0,width:100,height:100,collapsed:false})),routes:map(edges,()=>({manual:false,waypoints:[]}))};validateDocument({...d,layout:placeholder});return validateDocument({...d,layout:layoutFactory(d.graph)});}
 export function saveLocal(doc,storage=globalThis.localStorage){storage.setItem('smd-document-v1',serialize(doc));}
 export function loadLocal(storage=globalThis.localStorage){const s=storage.getItem('smd-document-v1');return s===null?null:deserialize(s);}

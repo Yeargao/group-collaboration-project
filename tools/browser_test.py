@@ -46,6 +46,12 @@ try:
   with tempfile.TemporaryDirectory() as td:
    p=Path(td)/'diagram.json';p.write_text(json.dumps(data));page.locator('#load').set_input_files(str(p));node('N1').wait_for();assert save()==data
    p.write_text('{"version":1}');page.locator('#load').set_input_files(str(p));page.wait_for_function("document.querySelector('#status').textContent.includes('Invalid SMD document')");assert node('N1').count()==1
+  # Additional primary-editor controls and responsive widths.
+  page.locator('#selection').select_option('node:A');page.locator('#canvas').focus();old=center('A');page.keyboard.press('ArrowRight');assert center('A')!=old;page.locator('#undo').click();assert center('A')==old;page.locator('#redo').click();assert center('A')!=old
+  before=page.locator('#canvas').get_attribute('viewBox');page.locator('#zoomIn').click();assert page.locator('#canvas').get_attribute('viewBox')!=before;page.locator('#fit').click()
+  page.locator('#selection').select_option('node:N1');page.once('dialog',lambda d:d.accept());page.locator('#deleteSelected').click();assert node('N1').count()==0;page.locator('#undo').click();assert node('N1').count()==1
+  for width in (320,360,390,768,1024,1280,1440):
+   page.set_viewport_size({'width':width,'height':900});assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),width;assert page.locator('#save').is_visible()
   assert not errors,errors
   browser.close();print('PASS: Chromium node drag, collapse/expand, manual route, nested region/state, new directed edge, save/reload and invalid load rejection.')
 finally:

@@ -4,7 +4,7 @@ import {routeVisibleEdges} from './routing.js';
 import {evaluateGeometry,compareQuality} from './quality.js';
 import {arrange} from '../smd/layout.mjs';
 const transpose=l=>{const out=structuredClone(l);for(const p of Object.values(out.positions))[p.x,p.y]=[p.y,p.x];for(const p of Object.values(out.regions)){[p.x,p.y]=[p.y,p.x];[p.width,p.height]=[p.height,p.width];}return out;};
-export function geometryView(doc){const v=visibleGraph(doc);return {...v,regions:v.regions.map(r=>({...r,bounds:doc.layout.regions[r.id]}))};}
+export function geometryView(doc){const v=visibleGraph(doc);return {...v,parent:new Map([...doc.graph.nodes,...doc.graph.regions].map(n=>[n.id,n.parentId])),regions:v.regions.map(r=>({...r,bounds:doc.layout.regions[r.id]}))};}
 export function alternativePlacement(graph,method,direction){
  const g={nodes:graph.nodes.map(n=>({id:n.id,parent:n.parentId})),regions:graph.regions.map(n=>({id:n.id,parent:n.parentId})),edges:graph.edges};
  const l=arrange(g,method,direction);

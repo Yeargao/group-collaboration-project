@@ -19,7 +19,7 @@ function crowded(a,b,c,d){
  const overlap=Math.min(u,Math.max(proj(c),proj(d)))-Math.max(0,Math.min(proj(c),proj(d)));
  return overlap>12&&Math.max(normal(c),normal(d))<LANE_GAP;
 }
-function obstacleList(v,a,b){return v.nodes.filter(n=>n.id!==a.id&&n.id!==b.id).map(n=>({l:n.x-R-PAD,r:n.x+R+PAD,t:n.y-R-PAD,b:n.y+R+PAD}));}
+function obstacleList(v,a,b){const nodes=v.nodes.filter(n=>n.id!==a.id&&n.id!==b.id).map(n=>({l:n.x-R-PAD,r:n.x+R+PAD,t:n.y-R-PAD,b:n.y+R+PAD}));const inside=(id,region)=>{while(id!=null){if(id===region)return true;id=v.parent?.get(id);}return false;};for(const r of v.regions??[]){const p=r.bounds;if(p&&!inside(a.id,r.id)&&!inside(b.id,r.id))nodes.push({l:p.x-PAD,r:p.x+p.width+PAD,t:p.y-PAD,b:p.y+p.height+PAD});}return nodes;}
 function clear(a,b,obs){return !obs.some(o=>hits(a,b,o));}
 function pointSegmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return dist(p,point(a.x+t*dx,a.y+t*dy));}
 function bendClearance(a,b){let cost=0;for(const q of a.slice(1,-1)){let d=Infinity;for(let i=1;i<b.length;i++)d=Math.min(d,pointSegmentDistance(q,b[i-1],b[i]));if(d<16)cost+=45*(16-d);}return cost;}
@@ -55,6 +55,9 @@ function automatic(edge,v,prior){const a=v.nodes.find(n=>n.id===edge.visibleSour
  const nearest=(values,mid)=>[...new Set(values)].sort((x,y)=>Math.abs(x-mid)-Math.abs(y-mid)||x-y).slice(0,24);
  for(const y of nearest(ys,(a.y+b.y)/2))add([a,point(a.x,y),point(b.x,y),b]);
  for(const x of nearest(xs,(a.x+b.x)/2))add([a,point(x,a.y),point(x,b.y),b]);
+ // Outer perimeter lanes remain candidates even when nearest-lane search is truncated.
+ for(const y of [Math.min(a.y,b.y,...obs.map(o=>o.t))-LANE_GAP,Math.max(a.y,b.y,...obs.map(o=>o.b))+LANE_GAP])add([a,point(a.x,y),point(b.x,y),b]);
+ for(const x of [Math.min(a.x,b.x,...obs.map(o=>o.l))-LANE_GAP,Math.max(a.x,b.x,...obs.map(o=>o.r))+LANE_GAP])add([a,point(x,a.y),point(x,b.y),b]);
  if(siblings.length>1){for(const k of [24,-24,36,-36,42,-42,48,-48,72,-72]){const d=dist(a,b)||1,m=point((a.x+b.x)/2-dy/d*k,(a.y+b.y)/2+dx/d*k);add([a,m,b]);add([a,point(m.x,a.y),point(m.x,b.y),b]);add([a,point(a.x,m.y),point(b.x,m.y),b]);}}
  if(!valid.length||(v.edges.length<=100&&(siblings.length>1||prior.some(p=>p.slice(1).some((q,i)=>proper(a,b,p[i],q))))) ){const p=gridPath(a,b,obs,prior);if(p)add(p);}
  if(!valid.length)return [trim(a,b),trim(b,a)]; // unavoidable/oversized case: visible fallback, no state movement

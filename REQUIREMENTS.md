@@ -8,3 +8,5 @@ Source: professor's assignment in the shared chat; smart initial placement is sp
 
 ## Feature parity with the source integration proposal
 Primary editor must retain nested region creation, click-to-connect, waypoint insertion/deletion/reset, fit view, strict validation, browser-local and downloadable save, parallel/reverse/self-loop routing, and all existing source tests. Alternative editor remains available and tested.
+
+Follow-up: common full-route candidate evaluation, saved visible route cache, graph-only import, bounded large placement, undo/redo, confirmed state/edge deletion, viewport controls and primary responsive test coverage. Region deletion is not required and remains disabled. Human and cross-group acceptance are separate.
