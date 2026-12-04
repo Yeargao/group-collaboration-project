@@ -17,6 +17,8 @@ export function validateDocument(d){
  for(const p of Object.values(positions))if(!xy(p))fail('node coordinate');
  for(const r of Object.values(bounds))if(!xy(r)||!finite(r.width)||r.width<38||!finite(r.height)||r.height<38||typeof r.collapsed!=='boolean')fail('region geometry');
  for(const r of Object.values(routes))if(!object(r)||typeof r.manual!=='boolean'||!Array.isArray(r.waypoints)||!r.waypoints.every(xy))fail('edge waypoints');
+ if(d.layout.routingOrder!==undefined&&!['id','reverse','long'].includes(d.layout.routingOrder))fail('routing order');
+ const cache=d.layout.resolved;if(cache!==undefined&&(!object(cache)||typeof cache.signature!=='string'||!object(cache.paths)||Object.entries(cache.paths).some(([id,p])=>!edgeIds.has(id)||!Array.isArray(p)||!p.every(xy))))fail('resolved routes');
  return d;
 }
 export function serialize(doc){return JSON.stringify(validateDocument(doc),null,2);}

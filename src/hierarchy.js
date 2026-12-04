@@ -1,9 +1,9 @@
 import {layoutLevel} from './layout.js';
 export const RADIUS=19;
-export function initialLayout(graph){
+export function initialLayout(graph, chooseLevel=layoutLevel){
  const positions={},regions={},routes={};const all=[...graph.nodes,...graph.regions];const byId=new Map(all.map(n=>[n.id,n]));const regionIds=new Set(graph.regions.map(r=>r.id));
  function ancestorAt(id,parent){let n=byId.get(id);while(n&&n.parentId!==parent)n=byId.get(n.parentId);return n?.id;}
- function build(parent){const children=all.filter(n=>n.parentId===parent);const sizes={},sub={};for(const n of children){if(regionIds.has(n.id)){sub[n.id]=build(n.id);sizes[n.id]={w:Math.max(100,sub[n.id].w+60),h:Math.max(100,sub[n.id].h+60)};}else sizes[n.id]={w:38,h:38};}const ids=children.map(n=>n.id);const edges=graph.edges.map(e=>({source:ancestorAt(e.source,parent),target:ancestorAt(e.target,parent)})).filter(e=>ids.includes(e.source)&&ids.includes(e.target)&&e.source!==e.target);return {...layoutLevel(ids,edges,sizes),sizes,sub};}
+ function build(parent){const children=all.filter(n=>n.parentId===parent);const sizes={},sub={};for(const n of children){if(regionIds.has(n.id)){sub[n.id]=build(n.id);sizes[n.id]={w:Math.max(100,sub[n.id].w+60),h:Math.max(100,sub[n.id].h+60)};}else sizes[n.id]={w:38,h:38};}const ids=children.map(n=>n.id);const edges=graph.edges.map(e=>({source:ancestorAt(e.source,parent),target:ancestorAt(e.target,parent)})).filter(e=>ids.includes(e.source)&&ids.includes(e.target)&&e.source!==e.target);return {...chooseLevel(ids,edges,sizes),sizes,sub};}
  function place(level,ox,oy){for(const [id,p] of Object.entries(level.positions)){const x=p.x+ox,y=p.y+oy,s=level.sizes[id];if(regionIds.has(id)){regions[id]={x,y,width:s.w,height:s.h,collapsed:false};place(level.sub[id],x+30,y+30);}else positions[id]={x:x+19,y:y+19};}}
  place(build(null),60,60);for(const e of graph.edges)routes[e.id]={waypoints:[],manual:false};return {positions,regions,routes};
 }

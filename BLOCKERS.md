@@ -4,3 +4,5 @@ Actual three-student/three-agent collaboration, professor review, external group
 Projected cross-boundary edges are automatically routed while collapsed; manual route editing is available after expansion. Evaluation currently counts proper segment crossings (touches at bends are not fully classified) and orthogonal shared length. No claim of global optimality. Full WCAG audit and manual visual inspection remain pending.
 
 Source proposal reports limitations in dense routing, exact optimality and human validation. Both editors have distinct document formats; interchange is not implicit. Imported team planning/report documents are historical source records, not evidence of destination member participation.
+
+Quality follow-up: a common routed evaluator and bounded multi-order search now exist. Large graph full routing latency, avoidance of unrelated region boundaries, full visual/WCAG verification, and human collaboration remain open. Do not treat bounded placement tests as proof of 500-node interactive routing performance.

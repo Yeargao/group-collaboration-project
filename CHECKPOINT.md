@@ -3,3 +3,6 @@ Development branch feature/smd-layout, draft PR #2. Do not submit before group r
 
 ## Repository consolidation
 User explicitly requested that the original teacher-facing repository contain the features in smd-layout-team. Imported the source integration proposal at 1bc44df6d758e1443a546c3d6e21188983667c7d into the existing development branch, preserving both implementations and original destination collaboration identities. Source files and tests reproduced in CI before canonical merge. No real team acceptance or FINAL event implied.
+
+## Quality follow-up
+Development branch `feature/smd-layout-quality` adds common routed quality selection and regression tests. Group review and exact-commit CI are required before merge; no FINAL or human acceptance event is implied.

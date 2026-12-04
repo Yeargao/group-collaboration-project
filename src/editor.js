@@ -1,15 +1,15 @@
 import {sample} from '../fixtures/sample.js';
-import {initialLayout,visibleGraph,toggleRegion,moveNode,fitRegions} from './hierarchy.js';
-import {routeVisibleEdges} from './routing.js';
+import {visibleGraph,toggleRegion,moveNode,fitRegions} from './hierarchy.js';
+import {optimizeLayout,resolvedRoutes} from './optimize.js';
 import {serialize,deserialize,saveLocal,loadLocal} from './storage.js';
 const $=id=>document.getElementById(id),svg=$('canvas'),ns='http://www.w3.org/2000/svg';
-const fresh=()=>({version:1,graph:structuredClone(sample),layout:initialLayout(sample)});
+const fresh=()=>({version:1,graph:structuredClone(sample),layout:optimizeLayout(sample).layout});
 let doc,drag=null,edgeMode=false,source=null,menuId=null,selected=null,rendered=new Map();
 try{doc=loadLocal()||fresh();}catch(err){doc=fresh();status(`Saved layout could not be loaded: ${err.message}`);}
 function status(s){$('status').textContent=s;}
 function el(tag,attrs={},txt,parent=svg){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt)e.textContent=txt;parent.append(e);return e;}
 function updateParents(){const s=$('parent'),old=s.value;s.replaceChildren(new Option('Root',''));for(const r of doc.graph.regions)s.add(new Option(r.id,r.id));if([...s.options].some(o=>o.value===old))s.value=old;}
-function draw(){svg.replaceChildren();const defs=el('defs'),marker=el('marker',{id:'arrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'},null,defs);el('path',{d:'M0 0 L7 4 L0 8 Z',fill:'#475569'},null,marker);const v=visibleGraph(doc);rendered=routeVisibleEdges(v,doc.layout);
+function draw(){svg.replaceChildren();const defs=el('defs'),marker=el('marker',{id:'arrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'},null,defs);el('path',{d:'M0 0 L7 4 L0 8 Z',fill:'#475569'},null,marker);const v=visibleGraph(doc);rendered=resolvedRoutes(doc);
  for(const r of v.regions){const p=doc.layout.regions[r.id];el('rect',{x:p.x,y:p.y,width:p.width,height:p.height,fill:'none',stroke:'#64748b','stroke-dasharray':'3 5','stroke-width':2,'data-region':r.id,'pointer-events':'stroke'});}
  for(const e of v.edges){const p=rendered.get(e.id);if(!p?.length)continue;const points=p.map(q=>`${q.x},${q.y}`).join(' ');el('polyline',{points,fill:'none',stroke:'transparent','stroke-width':15,'data-line':e.id});el('polyline',{points,fill:'none',stroke:selected===e.id?'#2563eb':'#475569','stroke-width':2,'marker-end':'url(#arrow)','pointer-events':'none','data-visual-edge':e.id});
   if(selected===e.id&&e.source===e.visibleSource&&e.target===e.visibleTarget){const route=doc.layout.routes[e.id],handles=route.manual&&route.waypoints.length?route.waypoints:p.length>2?p.slice(1,-1):[{x:(p[0].x+p.at(-1).x)/2,y:(p[0].y+p.at(-1).y)/2}];handles.forEach((h,i)=>el('circle',{cx:h.x,cy:h.y,r:selected===e.id?6:4,fill:'#d97706','data-edge':e.id,'data-index':i}));}}
@@ -25,7 +25,7 @@ svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);if(drag.
 svg.addEventListener('dblclick',e=>{const id=e.target.dataset.line;if(!id||!editable(id))return;const p=point(e),path=rendered.get(id),r=doc.layout.routes[id];let best=Infinity,idx=0;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);if(d<best){best=d;idx=i-1;}}if(!r.manual)r.waypoints=path.slice(1,-1).map(q=>({...q}));r.manual=true;r.waypoints.splice(idx,0,{x:p.x,y:p.y});selected=id;draw();});
 svg.addEventListener('contextmenu',e=>{const edge=e.target.dataset.edge;if(edge){e.preventDefault();const r=doc.layout.routes[edge];if(r.manual){r.waypoints.splice(Number(e.target.dataset.index),1);if(!r.waypoints.length)r.manual=false;draw();}return;}const id=e.target.dataset.region;if(!id)return;e.preventDefault();menuId=id;$('toggle').textContent=doc.layout.regions[id].collapsed?'Expand':'Collapse';$('menu').hidden=false;$('menu').style.left=e.clientX+'px';$('menu').style.top=e.clientY+'px';});
 $('toggle').onclick=()=>{toggleRegion(doc,menuId);$('menu').hidden=true;source=null;edgeMode=false;draw();};
-$('auto').onclick=()=>{if(confirm('Replace manual layout?')){doc.layout=initialLayout(doc.graph);selected=null;commitView('New automatic layout');fit();}};
+$('auto').onclick=()=>{if(confirm('Replace manual layout?')){doc.layout=optimizeLayout(doc.graph).layout;selected=null;commitView('New automatic layout');fit();}};
 function place(parent){if(parent){const r=doc.layout.regions[parent];let ancestor=parent;while(ancestor!==null){if(doc.layout.regions[ancestor].collapsed)toggleRegion(doc,ancestor);ancestor=doc.graph.regions.find(n=>n.id===ancestor).parentId;}const children=doc.graph.nodes.filter(n=>n.parentId===parent).map(n=>doc.layout.positions[n.id].y+55),sub=doc.graph.regions.filter(n=>n.parentId===parent).map(n=>{const p=doc.layout.regions[n.id];return p.y+p.height+55;});return {x:r.x+49,y:Math.max(r.y+49,...children,...sub)};}const v=visibleGraph(doc);return {x:80,y:Math.max(60,...v.nodes.map(n=>n.y+60),...v.regions.map(n=>{const r=doc.layout.regions[n.id];return r.y+r.height+60;}))};}
 $('addNode').onclick=()=>{const parentId=$('parent').value||null,id=unique('N'),p=place(parentId);doc.graph.nodes.push({id,parentId});doc.layout.positions[id]=p;fitRegions(doc);commitView('State added');fit();};
 $('addRegion').onclick=()=>{const parentId=$('parent').value||null,id=unique('R'),p=place(parentId);doc.graph.regions.push({id,parentId});doc.layout.regions[id]={x:p.x-19,y:p.y-19,width:100,height:100,collapsed:false};fitRegions(doc);commitView('Region added');fit();};

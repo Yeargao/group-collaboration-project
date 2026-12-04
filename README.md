@@ -42,3 +42,5 @@ python -m groupctl status
 ```
 
 Use personal branches and real participant identities. Do not claim group acceptance or finalization until actually performed. The collaboration client is a partial implementation; the AI agent performs review, actual test execution, conflict resolution, semantic checks and finalization steps as described in the specifications.
+
+The primary editor uses bounded full-graph routed candidate scoring; see [quality review](docs/quality-review.md). Large graph placement uses a bounded fallback; exact visible routes are cached in saved JSON.
