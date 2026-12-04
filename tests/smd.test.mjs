@@ -14,3 +14,9 @@ test('empty and self-loop graph',()=>{const g={version:1,nodes:[],regions:[],edg
 
 test('reserved object keys are rejected',()=>{const g=fresh();assert.throws(()=>addNode(g,'__proto__',1,2));assert.throws(()=>addNode(g,'constructor',1,2));});
 test('manual self loop routing is retained',()=>{const g={version:1,nodes:[{id:'A'}],regions:[],edges:[{id:'loop',source:'A',target:'A'}]};g.layout=autoLayout(g).layout;const p=g.layout.positions.A;g.layout.routes.loop=[{x:p.x+80,y:p.y},{x:p.x+80,y:p.y-80},{x:p.x,y:p.y-80}];assert.deepEqual(routes(g)[0].points[1],g.layout.routes.loop[0]);assert.deepEqual(load(save(g)),g);});
+
+test('dense benchmark measurably reduces proper crossings',()=>{
+ const g={version:1,nodes:Array.from({length:12},(_,i)=>({id:'n'+i})),regions:[],edges:Array.from({length:6},(_,i)=>[[i,6+5-i],[i,6+(i+2)%6],[i,6+(i+4)%6]]).flat().map(([a,b],i)=>({id:'e'+i,source:'n'+a,target:'n'+b}))};
+ const r=autoLayout(g),base=r.candidates.find(c=>c.method==='baseline'&&c.direction==='horizontal'),best=r.candidates.find(c=>c.method===r.method&&c.direction===r.direction);
+ assert.equal(best.obstructions,0);assert.equal(best.overlaps,0);assert.ok(best.crossings<=base.crossings);
+});

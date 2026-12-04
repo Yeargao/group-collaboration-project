@@ -13,13 +13,18 @@ const simplify=p=>p.filter((v,i)=>!i||!equal(v,p[i-1])).filter((v,i,a)=>!i||i===
 function routeBetween(a,b,obstacles,previous=[]){
  const ok=p=>p.slice(1).every((v,i)=>!obstacles.some(r=>segmentHits(p[i],v,r)));
  const xs=[a.x,b.x],ys=[a.y,b.y];
+ // Extra distinct lanes allow parallel and feedback transitions to separate.
+ const minX=Math.min(a.x,b.x,...obstacles.map(r=>r.x)),maxX=Math.max(a.x,b.x,...obstacles.map(r=>r.x+r.w));
+ const minY=Math.min(a.y,b.y,...obstacles.map(r=>r.y)),maxY=Math.max(a.y,b.y,...obstacles.map(r=>r.y+r.h));
+ for(let k=1;k<=6;k++){xs.push(minX-12*k,maxX+12*k);ys.push(minY-12*k,maxY+12*k);}
  for(const r of obstacles){xs.push(r.x-10,r.x+r.w+10);ys.push(r.y-10,r.y+r.h+10);}
- const paths=[[a,{x:b.x,y:a.y},b],[a,{x:a.x,y:b.y},b],...xs.map(x=>[a,{x,y:a.y},{x,y:b.y},b]),...ys.map(y=>[a,{x:a.x,y},{x:b.x,y},b])].map(simplify);
+ const rawPaths=[[a,{x:b.x,y:a.y},b],[a,{x:a.x,y:b.y},b],...xs.map(x=>[a,{x,y:a.y},{x,y:b.y},b]),...ys.map(y=>[a,{x:a.x,y},{x:b.x,y},b])].map(simplify);
+ const paths=[...new Map(rawPaths.map(p=>[JSON.stringify(p),p])).values()];
  const length=p=>p.slice(1).reduce((s,v,i)=>s+dist(p[i],v),0)+12*p.length;
  const good=paths.filter(ok).sort((a,b)=>length(a)-length(b));
  if(good.length){
   const penalty=p=>{let n=0;for(let i=1;i<p.length;i++)for(const r of previous)for(let j=1;j<r.points.length;j++)n+=1000*Number(cross(p[i-1],p[i],r.points[j-1],r.points[j]))+3*overlap(p[i-1],p[i],r.points[j-1],r.points[j]);return n;};
-  return good.slice(0,12).map(p=>({p,s:length(p)+penalty(p)})).sort((a,b)=>a.s-b.s)[0].p;
+  return good.slice(0,24).map(p=>({p,s:length(p)+penalty(p)})).sort((a,b)=>a.s-b.s)[0].p;
  }
  // Bounded rectilinear grid search around obstacles, not just two bends.
  const X=[...new Set(xs)].sort((a,b)=>a-b),Y=[...new Set(ys)].sort((a,b)=>a-b);
